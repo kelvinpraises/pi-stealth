@@ -1,0 +1,39 @@
+{
+  "name": "pi-ox-alpha-rate-limit-retry",
+  "version": "1.0.0",
+  "description": "pi extension: transparent rate-limit retry & stealth header stripping for ox-alpha",
+  "license": "MIT",
+  "type": "module",
+  "keywords": [
+    "pi",
+    "pi-extension",
+    "pi-package",
+    "ox-alpha",
+    "0x-alpha",
+    "stealth",
+    "rate-limit",
+    "retry",
+    "429"
+  ],
+  "scripts": {
+    "clean": "echo 'nothing to clean'",
+    "build": "echo 'nothing to build'",
+    "check": "echo 'nothing to check'",
+    "dry-publish": "npm publish --dry-run --access public"
+  },
+  "files": [
+    "extensions/",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "pi": {
+    "extensions": [
+      "./extensions/ox-alpha-rate-limit-retry.ts"
+    ]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-ai": "*",
+    "@earendil-works/pi-coding-agent": "*"
+  }
+}
