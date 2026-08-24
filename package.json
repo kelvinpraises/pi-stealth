@@ -1,19 +1,22 @@
 {
-  "name": "pi-ox-alpha-rate-limit-retry",
+  "name": "pi-stealth",
   "version": "1.0.0",
-  "description": "pi extension: transparent rate-limit retry & stealth header stripping for ox-alpha",
+  "description": "Universal stealth client & transparent rate-limit retry engine for pi",
   "license": "MIT",
   "type": "module",
   "keywords": [
     "pi",
     "pi-extension",
     "pi-package",
-    "ox-alpha",
-    "0x-alpha",
     "stealth",
+    "privacy",
     "rate-limit",
     "retry",
-    "429"
+    "429",
+    "openrouter",
+    "nvidia",
+    "openai",
+    "ox-alpha"
   ],
   "scripts": {
     "clean": "echo 'nothing to clean'",
@@ -29,7 +32,7 @@
   ],
   "pi": {
     "extensions": [
-      "./extensions/ox-alpha-rate-limit-retry.ts"
+      "./extensions/pi-stealth.ts"
     ]
   },
   "peerDependencies": {

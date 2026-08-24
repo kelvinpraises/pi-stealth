@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 #
-# Push helper for pi-ox-alpha-rate-limit-retry.
+# Push helper for pi-stealth.
 #
 # 1. Create the empty GitHub repo first:
-#      gh repo create <owner>/pi-ox-alpha-rate-limit-retry --public --description \
-#        "pi extension: transparent rate-limit retry & stealth header stripping for ox-alpha"
+#      gh repo create <owner>/pi-stealth --public --description \
+#        "Universal zero-fingerprint privacy client & transparent rate-limit retry engine for pi"
 #    (or do it manually at https://github.com/new)
 #
 # 2. Run this script from the repo root to push main + v1.0.0 tag.
@@ -15,7 +15,7 @@
 set -euo pipefail
 
 OWNER="${1:?Usage: $0 <github-owner>}"
-REPO="pi-ox-alpha-rate-limit-retry"
+REPO="pi-stealth"
 URL="git@github.com:${OWNER}/${REPO}.git"
 
 echo "Adding remote: ${URL}"
