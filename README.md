@@ -91,7 +91,7 @@ Customize behavior dynamically without editing configuration files:
 
 ### Option 1 — Install via Pi CLI
 ```bash
-pi install git:github.com/<owner>/pi-stealth@v1
+pi install git:github.com/kelvinpraises/pi-stealth@v1
 ```
 
 ### Option 2 — Drop Directly Into Pi Extensions
@@ -113,3 +113,9 @@ When an active rate limit is intercepted:
 ```
 [pi-stealth] stealth/ox-alpha — rate limited on attempt 1/20; 19 attempt(s) remaining.
 ```
+
+---
+
+## Acknowledgements
+
+- Inspired by [pi-nvidia-rate-limit-retry](https://github.com/Diegovisk/pi-nvidia-rate-limit-retry) by [Diegovisk](https://github.com/Diegovisk), which pioneered transparent stream-layer retry mechanics for Pi.

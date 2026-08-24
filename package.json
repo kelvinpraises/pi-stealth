@@ -1,8 +1,17 @@
 {
   "name": "pi-stealth",
   "version": "1.0.0",
-  "description": "Universal stealth client & transparent rate-limit retry engine for pi",
+  "description": "Universal zero-fingerprint privacy client & transparent rate-limit retry engine for pi",
+  "author": "kelvinpraises (https://github.com/kelvinpraises)",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kelvinpraises/pi-stealth.git"
+  },
+  "bugs": {
+    "url": "https://github.com/kelvinpraises/pi-stealth/issues"
+  },
+  "homepage": "https://github.com/kelvinpraises/pi-stealth#readme",
   "type": "module",
   "keywords": [
     "pi",
