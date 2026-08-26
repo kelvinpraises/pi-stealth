@@ -118,4 +118,4 @@ When an active rate limit is intercepted:
 
 ## Acknowledgements
 
-- Inspired by [pi-nvidia-rate-limit-retry](https://github.com/Diegovisk/pi-nvidia-rate-limit-retry) by [Diegovisk](https://github.com/Diegovisk), which pioneered transparent stream-layer retry mechanics for Pi.
+- Inspired by [pi-nvidia-rate-limit-retry](https://github.com/Diegovisk/pi-nvidia-rate-limit-retry) by [Diegovisk](https://github.com/Diegovisk),

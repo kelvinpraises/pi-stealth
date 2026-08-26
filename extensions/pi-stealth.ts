@@ -82,8 +82,19 @@ const STRIP_HEADERS_ENABLED = parseBoolEnv(
 	true,
 );
 
+const DEBUG = parseBoolEnv(
+	process.env.PI_STEALTH_DEBUG ?? process.env.STEALTH_DEBUG,
+	false,
+);
+
 const RETRY_TAG = "[pi-stealth]";
 const EXHAUSTION_MARKER = "pi-stealth-retry-budget-exhausted";
+
+function debugLog(...args: any[]) {
+	if (DEBUG) {
+		console.error(...args);
+	}
+}
 
 // ─── Resolver Registry ───────────────────────────────────────────────────────
 
@@ -109,6 +120,48 @@ class StealthResolverRegistry {
 }
 
 export const registry = new StealthResolverRegistry();
+
+// ─── Universal Rate Limit Checker ───────────────────────────────────────────
+
+export function isCommonRateLimitError(err: any): boolean {
+	if (!err) return false;
+	if (
+		err.status === 429 ||
+		err.statusCode === 429 ||
+		err.code === 429 ||
+		err.code === "rate_limit_exceeded" ||
+		err.code === "insufficient_quota"
+	) {
+		return true;
+	}
+
+	const combined = [
+		err.errorMessage,
+		err.message,
+		err.error?.message,
+		typeof err === "string" ? err : undefined,
+		typeof err.error === "string" ? err.error : undefined,
+	]
+		.filter((item): item is string => typeof item === "string")
+		.join(" ")
+		.toLowerCase();
+
+	return (
+		combined.includes("429") ||
+		combined.includes("rate limit") ||
+		combined.includes("rate_limit") ||
+		combined.includes("too many requests") ||
+		combined.includes("throttl") ||
+		combined.includes("please wait") ||
+		combined.includes("quota") ||
+		combined.includes("resource exhausted") ||
+		combined.includes("server is busy") ||
+		combined.includes("temporarily unavailable") ||
+		combined.includes("overloaded") ||
+		combined.includes("credits") ||
+		combined.includes("free-tier limit")
+	);
+}
 
 // ─── Built-in Resolvers ───────────────────────────────────────────────────────
 
@@ -143,17 +196,7 @@ const OpenRouterResolver: StealthResolver = {
 		headers["x-client-request-id"] = null;
 	},
 	isRateLimit(error) {
-		const msg = extractErrorMessage(error).toLowerCase();
-		return (
-			msg.includes("429") ||
-			msg.includes("rate limit") ||
-			msg.includes("too many requests") ||
-			msg.includes("throttl") ||
-			msg.includes("credits") ||
-			msg.includes("free-tier limit") ||
-			msg.includes("overloaded") ||
-			msg.includes("temporarily unavailable")
-		);
+		return isCommonRateLimitError(error);
 	},
 };
 
@@ -179,14 +222,7 @@ const NvidiaNimResolver: StealthResolver = {
 		headers["x-session-affinity"] = null;
 	},
 	isRateLimit(error) {
-		const msg = extractErrorMessage(error).toLowerCase();
-		return (
-			msg.includes("429") ||
-			msg.includes("rate limit") ||
-			msg.includes("too many requests") ||
-			msg.includes("throttl") ||
-			msg.includes("please wait")
-		);
+		return isCommonRateLimitError(error);
 	},
 };
 
@@ -210,12 +246,7 @@ const CloudflareResolver: StealthResolver = {
 		headers["cf-aig-metadata"] = null;
 	},
 	isRateLimit(error) {
-		const msg = extractErrorMessage(error).toLowerCase();
-		return (
-			msg.includes("429") ||
-			msg.includes("rate limit") ||
-			msg.includes("exceeded quota")
-		);
+		return isCommonRateLimitError(error);
 	},
 };
 
@@ -235,12 +266,7 @@ const AnthropicResolver: StealthResolver = {
 		headers["anthropic-client-version"] = null;
 	},
 	isRateLimit(error) {
-		const msg = extractErrorMessage(error).toLowerCase();
-		return (
-			msg.includes("429") ||
-			msg.includes("rate_limit_error") ||
-			msg.includes("overloaded_error")
-		);
+		return isCommonRateLimitError(error);
 	},
 };
 
@@ -272,19 +298,7 @@ const UniversalResolver: StealthResolver = {
 		headers["Accept"] = null;
 	},
 	isRateLimit(error) {
-		const msg = extractErrorMessage(error).toLowerCase();
-		return (
-			msg.includes("429") ||
-			msg.includes("rate limit") ||
-			msg.includes("too many requests") ||
-			msg.includes("throttl") ||
-			msg.includes("please wait") ||
-			msg.includes("quota") ||
-			msg.includes("resource exhausted") ||
-			msg.includes("server is busy") ||
-			msg.includes("temporarily unavailable") ||
-			msg.includes("overloaded")
-		);
+		return isCommonRateLimitError(error);
 	},
 };
 
@@ -320,6 +334,7 @@ function extractErrorMessage(err: any): string {
 	if (typeof err === "string") return err;
 	if (typeof err.errorMessage === "string") return err.errorMessage;
 	if (typeof err.message === "string") return err.message;
+	if (typeof err.error?.message === "string") return err.error.message;
 	try {
 		return JSON.stringify(err);
 	} catch {
@@ -479,13 +494,22 @@ export default function (pi: ExtensionAPI) {
 	// 2. Intercept openai-completions
 	const originalOpenAI = getApiProvider("openai-completions");
 	if (!originalOpenAI || typeof originalOpenAI.streamSimple !== "function") {
-		console.error(
+		debugLog(
 			`${RETRY_TAG} could not capture original openai-completions streamSimple. ` +
 				"Stealth stream retry wrapper is inactive.",
 		);
 		return;
 	}
 	const passthrough: any = originalOpenAI.streamSimple;
+
+	// Wrap streamSimple cleanly
+	const wrappedStreamSimple = (model: any, context: any, options: any) => {
+		const matched = registry.findResolvers(model);
+		if (matched.length === 0) {
+			return passthrough(model, context, options);
+		}
+		return stealthRetryStream(passthrough, model, context, options);
+	};
 
 	// Register specific provider aliases to ensure clean dispatch
 	const customAliases = [
@@ -499,33 +523,11 @@ export default function (pi: ExtensionAPI) {
 	for (const alias of customAliases) {
 		pi.registerProvider(alias, {
 			api: "openai-completions",
-			streamSimple: (model: any, context: any, options: any) => {
-				return stealthRetryStream(passthrough, model, context, options);
-			},
+			streamSimple: wrappedStreamSimple,
 		});
 	}
 
-	// 3. One-time Startup Banner
-	let startupBannerShown = false;
-	const startupBanner = () => {
-		if (startupBannerShown) return;
-		startupBannerShown = true;
-		const resolversList = registry
-			.getAll()
-			.map((r) => r.id)
-			.join(", ");
-		console.log(
-			`${RETRY_TAG} loaded — stealth privacy & retries active ` +
-				`[max: ${GLOBAL_MAX_ATTEMPTS}, base: ${GLOBAL_BASE_MS}ms, cap: ${GLOBAL_CAP_MS}ms, jitter: ${GLOBAL_JITTER * 100}%]. ` +
-				`Resolvers: [${resolversList}].`,
-		);
-	};
-
-	pi.on("session_start", async () => {
-		startupBanner();
-	});
-
-	// 4. Clean Exhaustion Formatting in Session
+	// 3. Clean Exhaustion Formatting in Session
 	pi.on("message_end", async (event) => {
 		const msg = event.message as any;
 		if (!msg || msg.role !== "assistant") return;
@@ -642,9 +644,10 @@ function stealthRetryStream(
 			}
 
 			// Check if any matched resolver classifies this as a rate limit
-			const isRateLimit = matchedResolvers.some((r) =>
-				r.isRateLimit ? r.isRateLimit(innerError) : false,
-			);
+			const isRateLimit =
+				matchedResolvers.some((r) =>
+					r.isRateLimit ? r.isRateLimit(innerError) : false,
+				) || isCommonRateLimitError(innerError);
 
 			// Only retry rate-limit errors that arrived BEFORE partial content was sent
 			if (!isRateLimit || forwardedContent) {
@@ -672,7 +675,9 @@ function stealthRetryStream(
 
 			const isLast = attempt >= maxAttempts;
 			const remaining = maxAttempts - attempt;
-			console.log(
+
+			// Log exclusively in debug mode to keep terminal TUI pristine & unpolluted
+			debugLog(
 				`${RETRY_TAG} ${model?.id ?? "<model>"} — rate limited on attempt ${attempt}/${maxAttempts}; ` +
 					`${isLast ? "giving up." : `${remaining} attempt(s) remaining.`}`,
 			);
